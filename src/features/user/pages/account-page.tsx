@@ -1,27 +1,21 @@
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { MailCheck, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
+import { MailCheck, MapPin, Plus } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Container } from '@/components/common/container'
 import { FormField } from '@/components/common/form-field'
 import { Breadcrumbs } from '@/components/common/breadcrumbs'
+import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { EmptyState } from '@/components/common/empty-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { useToast } from '@/components/ui/toast'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/features/auth/hooks/use-auth'
 import { authApi } from '@/features/auth/api/auth-api'
+import { errorMessage } from '@/lib/error-message'
 import {
   useAddresses,
   useCreateAddress,
@@ -29,10 +23,11 @@ import {
   useUpdateAddress,
   useUpdateProfile,
 } from '../hooks/use-user'
-import { addressSchema, type AddressForm } from '../schemas/address'
 import { profileSchema, type ProfileForm } from '../schemas/profile'
+import type { AddressForm } from '../schemas/address'
+import { AddressDialog } from '../components/address-dialog'
+import { AddressList } from '../components/address-list'
 import type { Address } from '../types'
-import { ApiError } from '@/types'
 
 export const AccountPage = () => {
   const queryClient = useQueryClient()
@@ -46,10 +41,8 @@ export const AccountPage = () => {
   const deleteAddress = useDeleteAddress()
 
   const [verifying, setVerifying] = useState(false)
-  const [addressDialog, setAddressDialog] = useState<{ open: boolean; address: Address | null }>({
-    open: false,
-    address: null,
-  })
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Address | null>(null)
 
   const profileForm = useForm<ProfileForm>({
@@ -67,6 +60,11 @@ export const AccountPage = () => {
     }
   }, [user, profileForm])
 
+  const closeAddressDialog = () => {
+    setDialogOpen(false)
+    setEditingAddress(null)
+  }
+
   const saveProfile = profileForm.handleSubmit(async (values) => {
     try {
       await updateProfile.mutateAsync({
@@ -76,7 +74,7 @@ export const AccountPage = () => {
       })
       success('Perfil actualizado')
     } catch (err) {
-      toastError('No se pudo guardar', err instanceof ApiError ? err.message : undefined)
+      toastError('No se pudo guardar', errorMessage(err, ''))
     }
   })
 
@@ -89,11 +87,46 @@ export const AccountPage = () => {
       await queryClient.invalidateQueries({ queryKey: ['user'] })
       success('Email verificado', 'Tu correo ya está confirmado.')
     } catch (err) {
-      toastError('No se pudo verificar', err instanceof ApiError ? err.message : undefined)
+      toastError('No se pudo verificar', errorMessage(err, ''))
     } finally {
       setVerifying(false)
     }
   }
+
+  const submitAddress = async (values: AddressForm) => {
+    const body = {
+      street: values.street,
+      city: values.city,
+      state: values.state || undefined,
+      zipCode: values.zipCode || undefined,
+      country: values.country,
+    }
+    try {
+      if (editingAddress) {
+        await updateAddress.mutateAsync({ id: editingAddress.id, body })
+      } else if (user) {
+        await createAddress.mutateAsync({ userId: user.id, body })
+      }
+      success('Dirección guardada')
+      closeAddressDialog()
+    } catch (err) {
+      toastError('No se pudo guardar', errorMessage(err, ''))
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await deleteAddress.mutateAsync(deleteTarget.id)
+      success('Dirección eliminada')
+    } catch (err) {
+      toastError('No se pudo eliminar', errorMessage(err, ''))
+    } finally {
+      setDeleteTarget(null)
+    }
+  }
+
+  const addressList = addresses.data ?? []
 
   return (
     <Container className="py-8">
@@ -164,85 +197,41 @@ export const AccountPage = () => {
             <div className="flex justify-end">
               <Button
                 size="sm"
-                onClick={() => setAddressDialog({ open: true, address: null })}
+                onClick={() => {
+                  setEditingAddress(null)
+                  setDialogOpen(true)
+                }}
               >
                 <Plus className="size-4" />
                 Añadir dirección
               </Button>
             </div>
 
-            {(addresses.data?.length ?? 0) === 0 ? (
+            {addressList.length === 0 ? (
               <EmptyState
                 icon={<MapPin className="size-6" />}
                 title="Sin direcciones"
                 description="Añade una dirección para agilizar tus pedidos."
               />
             ) : (
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {addresses.data?.map((address) => (
-                  <li
-                    key={address.id}
-                    className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 text-sm"
-                  >
-                    <div className="space-y-0.5">
-                      <p className="font-medium">{address.street}</p>
-                      <p className="text-muted-foreground">
-                        {address.city}
-                        {address.state ? `, ${address.state}` : ''} · {address.zipCode}
-                      </p>
-                      <p className="text-muted-foreground">{address.country}</p>
-                    </div>
-                    <div className="flex shrink-0 gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8"
-                        aria-label="Editar dirección"
-                        onClick={() => setAddressDialog({ open: true, address })}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        aria-label="Eliminar dirección"
-                        onClick={() => setDeleteTarget(address)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <AddressList
+                addresses={addressList}
+                onEdit={(address) => {
+                  setEditingAddress(address)
+                  setDialogOpen(true)
+                }}
+                onDelete={setDeleteTarget}
+              />
             )}
           </div>
         </TabsContent>
       </Tabs>
 
       <AddressDialog
-        state={addressDialog}
-        onClose={() => setAddressDialog({ open: false, address: null })}
-        onSubmit={async (values) => {
-          const body = {
-            street: values.street,
-            city: values.city,
-            state: values.state || undefined,
-            zipCode: values.zipCode || undefined,
-            country: values.country,
-          }
-          try {
-            if (addressDialog.address) {
-              await updateAddress.mutateAsync({ id: addressDialog.address.id, body })
-            } else if (user) {
-              await createAddress.mutateAsync({ userId: user.id, body })
-            }
-            success('Dirección guardada')
-            setAddressDialog({ open: false, address: null })
-          } catch (err) {
-            toastError('No se pudo guardar', err instanceof ApiError ? err.message : undefined)
-          }
-        }}
+        open={dialogOpen}
+        address={editingAddress}
+        onClose={closeAddressDialog}
+        onSubmit={submitAddress}
         loading={createAddress.isPending || updateAddress.isPending}
       />
 
@@ -254,84 +243,8 @@ export const AccountPage = () => {
         confirmLabel="Eliminar"
         destructive
         loading={deleteAddress.isPending}
-        onConfirm={async () => {
-          if (!deleteTarget) return
-          try {
-            await deleteAddress.mutateAsync(deleteTarget.id)
-            success('Dirección eliminada')
-          } catch (err) {
-            toastError('No se pudo eliminar', err instanceof ApiError ? err.message : undefined)
-          } finally {
-            setDeleteTarget(null)
-          }
-        }}
+        onConfirm={confirmDelete}
       />
     </Container>
-  )
-}
-
-interface AddressDialogProps {
-  state: { open: boolean; address: Address | null }
-  onClose: () => void
-  onSubmit: (values: AddressForm) => void
-  loading: boolean
-}
-
-const AddressDialog = ({ state, onClose, onSubmit, loading }: AddressDialogProps) => {
-  const form = useForm<AddressForm>({
-    resolver: zodResolver(addressSchema),
-    defaultValues: { street: '', city: '', state: '', zipCode: '', country: '' },
-  })
-  const { address } = state
-
-  useEffect(() => {
-    if (state.open) {
-      form.reset({
-        street: address?.street ?? '',
-        city: address?.city ?? '',
-        state: address?.state ?? '',
-        zipCode: address?.zipCode ?? '',
-        country: address?.country ?? '',
-      })
-    }
-  }, [state.open, address, form])
-
-  const errors = form.formState.errors
-
-  return (
-    <Dialog open={state.open} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{address ? 'Editar dirección' : 'Nueva dirección'}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <FormField label="Calle" htmlFor="addr-street" error={errors.street?.message} required>
-            <Input id="addr-street" aria-invalid={Boolean(errors.street)} {...form.register('street')} />
-          </FormField>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Ciudad" htmlFor="addr-city" error={errors.city?.message} required>
-              <Input id="addr-city" aria-invalid={Boolean(errors.city)} {...form.register('city')} />
-            </FormField>
-            <FormField label="Estado" htmlFor="addr-state" error={errors.state?.message}>
-              <Input id="addr-state" {...form.register('state')} />
-            </FormField>
-            <FormField label="Código postal" htmlFor="addr-zip" error={errors.zipCode?.message}>
-              <Input id="addr-zip" {...form.register('zipCode')} />
-            </FormField>
-            <FormField label="País" htmlFor="addr-country" error={errors.country?.message} required>
-              <Input id="addr-country" aria-invalid={Boolean(errors.country)} {...form.register('country')} />
-            </FormField>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" loading={loading}>
-              Guardar
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }
