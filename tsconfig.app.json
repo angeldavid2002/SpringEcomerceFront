@@ -21,8 +21,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
 
-    /* Path alias */
-    "baseUrl": ".",
+    /* Path alias (moduleResolution bundler: no requiere baseUrl) */
     "paths": {
       "@/*": ["./src/*"]
     },
