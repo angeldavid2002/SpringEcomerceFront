@@ -7,39 +7,21 @@ import { ProductFilters } from '../components/product-filters'
 import { ProductGrid } from '../components/product-grid'
 import { useProducts } from '../hooks/use-products'
 import { useCategories } from '@/features/categories'
+import { applyFilters, readFilters } from '../catalog-filters'
 import type { ProductFilters as ProductFiltersState } from '../types'
-
-const numParam = (value: string | null) =>
-  value !== null && value !== '' && !Number.isNaN(Number(value)) ? Number(value) : null
 
 export const CatalogPage = () => {
   const [params, setParams] = useSearchParams()
 
-  const filters: ProductFiltersState = {
-    search: params.get('q') ?? '',
-    categoryId: numParam(params.get('category')),
-    minPrice: numParam(params.get('minPrice')),
-    maxPrice: numParam(params.get('maxPrice')),
-    minRating: numParam(params.get('rating')),
-    page: numParam(params.get('page')) ?? 0,
-    limit: 20,
-  }
+  const filters: ProductFiltersState = readFilters(params)
 
   const { data, isLoading, isError, error, refetch } = useProducts(filters)
   const { data: categories = [] } = useCategories()
 
-  const apply = (patch: Partial<ProductFiltersState>) => {
-    const next = new URLSearchParams(params)
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null || value === undefined || value === '') next.delete(key)
-      else next.set(key, String(value))
-    }
-    if (!('page' in patch)) next.delete('page')
-    setParams(next)
-  }
+  const apply = (patch: Partial<ProductFiltersState>) =>
+    setParams(applyFilters(params, patch))
 
-  const reset = () =>
-    setParams(new URLSearchParams())
+  const reset = () => setParams(new URLSearchParams())
 
   const contextualFilterActive = Boolean(filters.search) || filters.categoryId !== null
 
