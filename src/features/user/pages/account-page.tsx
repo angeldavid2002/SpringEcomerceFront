@@ -5,6 +5,7 @@ import { MailCheck, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Container } from '@/components/common/container'
 import { FormField } from '@/components/common/form-field'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { EmptyState } from '@/components/common/empty-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -96,6 +97,14 @@ export const AccountPage = () => {
 
   return (
     <Container className="py-8">
+      <Breadcrumbs
+        className="mb-4"
+        items={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Mi cuenta' },
+        ]}
+      />
+
       <header className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Mi cuenta</h1>
         {user ? (

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { PackageSearch } from 'lucide-react'
 import { Container } from '@/components/common/container'
 import { QueryBoundary } from '@/components/common/query-boundary'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,14 @@ export const OrdersListPage = () => {
 
   return (
     <Container className="py-8">
+      <Breadcrumbs
+        className="mb-4"
+        items={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Mis pedidos' },
+        ]}
+      />
+
       <header className="mb-6 space-y-1">
         <h1 className="text-3xl font-semibold tracking-tight">Mis pedidos</h1>
         <p className="text-sm text-muted-foreground">Historial de tus compras.</p>

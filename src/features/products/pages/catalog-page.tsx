@@ -3,6 +3,7 @@ import { Info } from 'lucide-react'
 import { Container } from '@/components/common/container'
 import { Pagination } from '@/components/common/pagination'
 import { ErrorBox } from '@/components/common/error-box'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { ProductFilters } from '../components/product-filters'
 import { ProductGrid } from '../components/product-grid'
 import { useProducts } from '../hooks/use-products'
@@ -27,6 +28,13 @@ export const CatalogPage = () => {
 
   return (
     <Container className="space-y-6 py-8">
+      <Breadcrumbs
+        items={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Catálogo' },
+        ]}
+      />
+
       <header className="space-y-1">
         <p className="text-xs font-medium uppercase tracking-widest text-accent-foreground">
           Catálogo

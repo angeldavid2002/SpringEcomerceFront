@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Container } from '@/components/common/container'
 import { FormField } from '@/components/common/form-field'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert } from '@/components/ui/alert'
@@ -42,7 +43,15 @@ export const LoginPage = () => {
   })
 
   return (
-    <Container className="flex min-h-[70vh] items-center justify-center py-12">
+    <Container className="flex min-h-[70vh] flex-col items-center justify-center gap-6 py-12">
+      <Breadcrumbs
+        className="w-full max-w-sm"
+        items={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Iniciar sesión' },
+        ]}
+      />
+
       <div className="w-full max-w-sm space-y-6">
         <div className="space-y-1 text-center">
           <h1 className="text-2xl font-semibold">Iniciar sesión</h1>

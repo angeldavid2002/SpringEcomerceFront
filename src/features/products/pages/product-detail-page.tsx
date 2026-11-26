@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ChevronLeft, Minus, Plus, ShoppingCart } from 'lucide-react'
 import { Container } from '@/components/common/container'
 import { ProductImage } from '@/components/common/product-image'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { Rating } from '@/components/common/rating'
 import { StockBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
@@ -89,13 +90,14 @@ export const ProductDetailPage = () => {
 
   return (
     <Container className="py-8">
-      <Link
-        to="/products"
-        className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ChevronLeft className="size-4" />
-        Volver al catálogo
-      </Link>
+      <Breadcrumbs
+        className="mb-6"
+        items={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Catálogo', to: '/products' },
+          { label: product!.name },
+        ]}
+      />
 
       <div className="grid gap-8 md:grid-cols-2">
         <ProductImage src={product!.imageUrl} alt={product!.name} className="rounded-lg border" />

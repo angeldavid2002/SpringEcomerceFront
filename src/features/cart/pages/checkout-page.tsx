@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { Check, CreditCard, MapPin, Plus } from 'lucide-react'
 import { Container } from '@/components/common/container'
 import { FormField } from '@/components/common/form-field'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { EmptyState } from '@/components/common/empty-state'
 import { ErrorBox } from '@/components/common/error-box'
 import { Button } from '@/components/ui/button'
@@ -155,6 +156,15 @@ export const CheckoutPage = () => {
 
   return (
     <Container className="py-8">
+      <Breadcrumbs
+        className="mb-4"
+        items={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Carrito', to: '/cart' },
+          { label: 'Checkout' },
+        ]}
+      />
+
       <header className="mb-6 space-y-1">
         <h1 className="text-3xl font-semibold tracking-tight">Checkout</h1>
         <p className="text-sm text-muted-foreground">

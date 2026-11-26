@@ -1,4 +1,4 @@
-import { NavLink, Link, Outlet } from 'react-router-dom'
+import { NavLink, Link, Outlet, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
   ListTree,
@@ -13,6 +13,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Container } from '@/components/common/container'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,6 +62,18 @@ const SidebarContent = () => (
 
 export const AdminLayout = () => {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
+
+  // Sección activa derivada de la ruta: alimenta el breadcrumb del panel.
+  const activeSection =
+    ADMIN_NAV.find(({ to, end }) =>
+      end ? pathname === to : pathname.startsWith(to),
+    ) ?? ADMIN_NAV[0]
+
+  const crumbs = [
+    { label: 'Administración', to: '/admin' },
+    ...(activeSection.end ? [] : [{ label: activeSection.label }]),
+  ]
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -112,9 +125,11 @@ export const AdminLayout = () => {
             <SidebarContent />
           </div>
         </aside>
-        <div className="min-w-0 flex-1">
+        {/* `<main>` mantiene el landmark de contenido principal (paridad con la tienda). */}
+        <main className="min-w-0 flex-1">
+          <Breadcrumbs items={crumbs} className="mb-6" />
           <Outlet />
-        </div>
+        </main>
       </div>
     </div>
   )

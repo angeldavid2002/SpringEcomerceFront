@@ -4,6 +4,7 @@ import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { Container } from '@/components/common/container'
 import { Button } from '@/components/ui/button'
 import { ProductImage } from '@/components/common/product-image'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { EmptyState } from '@/components/common/empty-state'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { useToast } from '@/components/ui/toast'
@@ -97,6 +98,14 @@ export const CartPage = () => {
 
   return (
     <Container className="py-8">
+      <Breadcrumbs
+        className="mb-4"
+        items={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Carrito' },
+        ]}
+      />
+
       <header className="mb-6 space-y-1">
         <h1 className="text-3xl font-semibold tracking-tight">Tu carrito</h1>
         <p className="text-sm text-muted-foreground">

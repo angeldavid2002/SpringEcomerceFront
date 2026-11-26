@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, CreditCard, Trash2 } from 'lucide-react'
+import { Ban, CreditCard, Trash2 } from 'lucide-react'
 import { Container } from '@/components/common/container'
 import { ErrorBox } from '@/components/common/error-box'
+import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/common/status-badge'
@@ -119,13 +120,14 @@ export const OrderDetailPage = () => {
 
   return (
     <Container className="py-8">
-      <Link
-        to="/orders"
-        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        Volver a mis pedidos
-      </Link>
+      <Breadcrumbs
+        className="mb-4"
+        items={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Mis pedidos', to: '/orders' },
+          { label: `Pedido #${order!.id}` },
+        ]}
+      />
 
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
