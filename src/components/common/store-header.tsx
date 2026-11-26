@@ -164,13 +164,46 @@ export const StoreHeader = () => {
                 <Link to="/products">Catálogo</Link>
               </DropdownMenuItem>
               {isAuthenticated ? (
-                <DropdownMenuItem asChild>
-                  <Link to="/account">Perfil</Link>
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem asChild>
+                    <Link to="/account">
+                      <UserIcon />
+                      Perfil
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/orders">
+                      <PackageSearch />
+                      Mis pedidos
+                    </Link>
+                  </DropdownMenuItem>
+                  {isAdmin ? (
+                    <DropdownMenuItem asChild>
+                      <Link to="/admin">
+                        <LayoutDashboard />
+                        Administración
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => logout.mutate()}
+                    disabled={logout.isPending}
+                  >
+                    <LogOut />
+                    Cerrar sesión
+                  </DropdownMenuItem>
+                </>
               ) : (
-                <DropdownMenuItem asChild>
-                  <Link to="/login">Iniciar sesión</Link>
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem asChild>
+                    <Link to="/login">Iniciar sesión</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/register">Registrarse</Link>
+                  </DropdownMenuItem>
+                </>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
