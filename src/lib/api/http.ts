@@ -8,9 +8,17 @@ import { ApiError } from '@/types'
  * El handler de auth se registra al arrancar la app (authStore).
  */
 
-const BASE_URL = (
-  (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8080'
+const RAW_BASE_URL = (
+  (import.meta.env.VITE_API_URL as string | undefined) ?? ''
 ).replace(/\/$/, '')
+
+/**
+ * Base absoluta de la API. Si VITE_API_URL está vacío (desarrollo con el proxy
+ * de Vite) se usa el origen actual (mismo origen) para que el proxy reenvíe.
+ */
+const API_BASE =
+  RAW_BASE_URL ||
+  (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8080')
 
 interface Tokens {
   token: string
@@ -44,7 +52,7 @@ interface RequestOptions<TBody> {
 }
 
 const buildUrl = (path: string, params?: Query) => {
-  const url = new URL(BASE_URL + path)
+  const url = new URL(path, API_BASE)
   if (params) {
     for (const [key, value] of Object.entries(params)) {
       if (value === undefined || value === null || value === '') continue
