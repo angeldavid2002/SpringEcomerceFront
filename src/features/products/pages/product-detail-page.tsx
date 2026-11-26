@@ -139,7 +139,10 @@ export const ProductDetailPage = () => {
                 variant="ghost"
                 size="icon"
                 className="rounded-l-none"
-                onClick={() => setQuantity((q) => Math.min(q + 1, 99))}
+                onClick={() =>
+                  setQuantity((q) => Math.min(q + 1, product!.stock ?? 99))
+                }
+                disabled={product!.stock !== null && quantity >= product!.stock}
                 aria-label="Aumentar cantidad"
               >
                 <Plus className="size-4" />
