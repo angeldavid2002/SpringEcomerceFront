@@ -1,18 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
   LogOut,
-  Menu,
   PackageSearch,
-  Search,
-  ShoppingBag,
   ShoppingCart,
-  Store,
   User as UserIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,76 +20,21 @@ import { Container } from '@/components/common/container'
 import { useAuth, useLogout } from '@/features/auth/hooks/use-auth'
 import { useCartCount } from '@/features/cart'
 import { APP_NAME } from '@/lib/brand'
-import { cn } from '@/lib/cn'
 import { ThemeToggle } from '@/app/theme-toggle'
-
-/** Enlaces principales de la tienda, siempre en la barra superior. */
-const useNavItems = () => {
-  const { isAuthenticated, isAdmin } = useAuth()
-
-  const items = [
-    { to: '/', label: 'Inicio', icon: Store, end: true },
-    { to: '/products', label: 'Catálogo', icon: ShoppingBag, end: false },
-    { to: '/cart', label: 'Carrito', icon: ShoppingCart, end: false },
-  ]
-
-  if (isAuthenticated) {
-    items.push({ to: '/orders', label: 'Pedidos', icon: PackageSearch, end: false })
-  }
-  if (isAdmin) {
-    items.push({ to: '/admin', label: 'Admin', icon: LayoutDashboard, end: false })
-  }
-
-  return items
-}
-
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    'relative text-sm font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-    isActive ? 'text-foreground' : 'text-muted-foreground',
-    // Subrayado del enlace activo: hace visible la sección actual.
-    isActive &&
-      'after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-accent',
-  )
-
-const SearchField = ({
-  value,
-  onChange,
-  id,
-  className,
-}: {
-  value: string
-  onChange: (value: string) => void
-  id: string
-  className?: string
-}) => (
-  <div className={cn('relative w-full', className)}>
-    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-    <Input
-      id={id}
-      type="search"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      placeholder="Buscar productos"
-      aria-label="Buscar productos"
-      className="pl-9"
-    />
-  </div>
-)
+import {
+  SearchField,
+  StoreMobileMenu,
+  StoreMobileMenuTrigger,
+} from './store-nav'
+import { navLinkClass, useProductSearch, useStoreNavItems } from './store-nav-items'
 
 export const StoreHeader = () => {
-  const navigate = useNavigate()
   const { isAuthenticated, user, isAdmin } = useAuth()
   const logout = useLogout()
   const cartCount = useCartCount()
+  const goToSearch = useProductSearch()
+  const navItems = useStoreNavItems()
   const [query, setQuery] = useState('')
-  const [mobileQuery, setMobileQuery] = useState('')
-  const navItems = useNavItems()
-
-  const goToSearch = (term: string) => {
-    const trimmed = term.trim()
-    if (trimmed) navigate(`/products?q=${encodeURIComponent(trimmed)}`)
-  }
 
   const onSearch = (event: FormEvent) => {
     event.preventDefault()
@@ -122,11 +62,7 @@ export const StoreHeader = () => {
           role="search"
           className="ml-auto hidden max-w-xs flex-1 md:flex"
         >
-          <SearchField
-            id="header-search"
-            value={query}
-            onChange={setQuery}
-          />
+          <SearchField id="header-search" value={query} onChange={setQuery} />
         </form>
 
         <div className="ml-auto flex items-center gap-1 md:ml-0">
@@ -149,46 +85,7 @@ export const StoreHeader = () => {
           </Button>
 
           {isAuthenticated ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Cuenta">
-                  <UserIcon />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{user?.name ?? 'Mi cuenta'}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link to="/account">
-                    <UserIcon />
-                    Perfil
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/orders">
-                    <PackageSearch />
-                    Mis pedidos
-                  </Link>
-                </DropdownMenuItem>
-                {isAdmin ? (
-                  <DropdownMenuItem asChild>
-                    <Link to="/admin">
-                      <LayoutDashboard />
-                      Administración
-                    </Link>
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => logout.mutate()}
-                  disabled={logout.isPending}
-                >
-                  <LogOut />
-                  Cerrar sesión
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <AccountMenu name={user?.name ?? 'Mi cuenta'} isAdmin={isAdmin} onLogout={() => logout.mutate()} logoutPending={logout.isPending} />
           ) : (
             <Button asChild size="sm">
               <Link to="/login">Iniciar sesión</Link>
@@ -196,78 +93,58 @@ export const StoreHeader = () => {
           )}
 
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menú">
-                <Menu />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <div className="p-1">
-                <SearchField
-                  id="mobile-search"
-                  value={mobileQuery}
-                  onChange={setMobileQuery}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="mt-2 w-full"
-                  onClick={() => goToSearch(mobileQuery)}
-                >
-                  <Search className="size-4" />
-                  Buscar
-                </Button>
-              </div>
-              <DropdownMenuSeparator />
-              {navItems.map(({ to, label, icon: Icon }) => (
-                <DropdownMenuItem key={to} asChild>
-                  <Link to={to} className="flex items-center gap-2">
-                    <Icon className="size-4" />
-                    {label}
-                  </Link>
-                </DropdownMenuItem>
-              ))}
-              {isAuthenticated ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link to="/account" className="flex items-center gap-2">
-                      <UserIcon className="size-4" />
-                      Perfil
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => logout.mutate()}
-                    disabled={logout.isPending}
-                  >
-                    <LogOut className="size-4" />
-                    Cerrar sesión
-                  </DropdownMenuItem>
-                </>
-              ) : (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link to="/login" className="flex items-center gap-2">
-                      <UserIcon className="size-4" />
-                      Iniciar sesión
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/register" className="flex items-center gap-2">
-                      <UserIcon className="size-4" />
-                      Registrarse
-                    </Link>
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
+            <StoreMobileMenuTrigger />
+            <StoreMobileMenu />
           </DropdownMenu>
         </div>
       </Container>
     </header>
   )
 }
+
+interface AccountMenuProps {
+  name: string
+  isAdmin: boolean
+  onLogout: () => void
+  logoutPending: boolean
+}
+
+/** Menú de cuenta: perfil, pedidos, administración y cierre de sesión. */
+const AccountMenu = ({ name, isAdmin, onLogout, logoutPending }: AccountMenuProps) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button variant="ghost" size="icon" aria-label="Cuenta">
+        <UserIcon />
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end">
+      <DropdownMenuLabel>{name}</DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem asChild>
+        <Link to="/account">
+          <UserIcon />
+          Perfil
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild>
+        <Link to="/orders">
+          <PackageSearch />
+          Mis pedidos
+        </Link>
+      </DropdownMenuItem>
+      {isAdmin ? (
+        <DropdownMenuItem asChild>
+          <Link to="/admin">
+            <LayoutDashboard />
+            Administración
+          </Link>
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem variant="destructive" onClick={onLogout} disabled={logoutPending}>
+        <LogOut />
+        Cerrar sesión
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+)
