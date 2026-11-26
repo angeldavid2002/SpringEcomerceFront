@@ -32,6 +32,7 @@ coverage
 # Impeccable artifacts (shots, reports)
 .impeccable
 
-# Local-only: contexto del proyecto y guías de agentes (no versionar)
+# Local-only: contexto del proyecto, guías de agentes y sistema de diseño (no versionar)
 /projectContext/
 /AGENTS.md
+/DESIGN.md
