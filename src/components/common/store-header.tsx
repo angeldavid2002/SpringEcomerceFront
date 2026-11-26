@@ -6,7 +6,9 @@ import {
   Menu,
   PackageSearch,
   Search,
+  ShoppingBag,
   ShoppingCart,
+  Store,
   User as UserIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -26,11 +28,59 @@ import { APP_NAME } from '@/lib/brand'
 import { cn } from '@/lib/cn'
 import { ThemeToggle } from '@/app/theme-toggle'
 
+/** Enlaces principales de la tienda, siempre en la barra superior. */
+const useNavItems = () => {
+  const { isAuthenticated, isAdmin } = useAuth()
+
+  const items = [
+    { to: '/', label: 'Inicio', icon: Store, end: true },
+    { to: '/products', label: 'Catálogo', icon: ShoppingBag, end: false },
+    { to: '/cart', label: 'Carrito', icon: ShoppingCart, end: false },
+  ]
+
+  if (isAuthenticated) {
+    items.push({ to: '/orders', label: 'Pedidos', icon: PackageSearch, end: false })
+  }
+  if (isAdmin) {
+    items.push({ to: '/admin', label: 'Admin', icon: LayoutDashboard, end: false })
+  }
+
+  return items
+}
+
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'text-sm font-medium transition-colors hover:text-foreground',
+    'relative text-sm font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
     isActive ? 'text-foreground' : 'text-muted-foreground',
+    // Subrayado del enlace activo: hace visible la sección actual.
+    isActive &&
+      'after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-accent',
   )
+
+const SearchField = ({
+  value,
+  onChange,
+  id,
+  className,
+}: {
+  value: string
+  onChange: (value: string) => void
+  id: string
+  className?: string
+}) => (
+  <div className={cn('relative w-full', className)}>
+    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <Input
+      id={id}
+      type="search"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder="Buscar productos"
+      aria-label="Buscar productos"
+      className="pl-9"
+    />
+  </div>
+)
 
 export const StoreHeader = () => {
   const navigate = useNavigate()
@@ -38,32 +88,33 @@ export const StoreHeader = () => {
   const logout = useLogout()
   const cartCount = useCartCount()
   const [query, setQuery] = useState('')
+  const [mobileQuery, setMobileQuery] = useState('')
+  const navItems = useNavItems()
+
+  const goToSearch = (term: string) => {
+    const trimmed = term.trim()
+    if (trimmed) navigate(`/products?q=${encodeURIComponent(trimmed)}`)
+  }
 
   const onSearch = (event: FormEvent) => {
     event.preventDefault()
-    const trimmed = query.trim()
-    if (trimmed) navigate(`/products?q=${encodeURIComponent(trimmed)}`)
+    goToSearch(query)
   }
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
       <Container className="flex h-16 items-center gap-4">
-        <Link
-          to="/"
-          className="font-display text-xl font-semibold tracking-tight"
-        >
+        <Link to="/" className="font-display text-xl font-semibold tracking-tight">
           {APP_NAME}
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex">
-          <NavLink to="/products" className={navLinkClass}>
-            Catálogo
-          </NavLink>
-          {isAdmin ? (
-            <NavLink to="/admin" className={navLinkClass}>
-              Admin
+        {/* Navegación principal en la barra superior (antes repartida en el footer). */}
+        <nav className="hidden items-center gap-6 md:flex" aria-label="Navegación principal">
+          {navItems.map(({ to, label, end }) => (
+            <NavLink key={to} to={to} end={end} className={navLinkClass}>
+              {label}
             </NavLink>
-          ) : null}
+          ))}
         </nav>
 
         <form
@@ -71,17 +122,11 @@ export const StoreHeader = () => {
           role="search"
           className="ml-auto hidden max-w-xs flex-1 md:flex"
         >
-          <div className="relative w-full">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar productos"
-              aria-label="Buscar productos"
-              className="pl-9"
-            />
-          </div>
+          <SearchField
+            id="header-search"
+            value={query}
+            onChange={setQuery}
+          />
         </form>
 
         <div className="ml-auto flex items-center gap-1 md:ml-0">
@@ -156,52 +201,66 @@ export const StoreHeader = () => {
                 <Menu />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link to="/">Inicio</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/products">Catálogo</Link>
-              </DropdownMenuItem>
+            <DropdownMenuContent align="end" className="w-56">
+              <div className="p-1">
+                <SearchField
+                  id="mobile-search"
+                  value={mobileQuery}
+                  onChange={setMobileQuery}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2 w-full"
+                  onClick={() => goToSearch(mobileQuery)}
+                >
+                  <Search className="size-4" />
+                  Buscar
+                </Button>
+              </div>
+              <DropdownMenuSeparator />
+              {navItems.map(({ to, label, icon: Icon }) => (
+                <DropdownMenuItem key={to} asChild>
+                  <Link to={to} className="flex items-center gap-2">
+                    <Icon className="size-4" />
+                    {label}
+                  </Link>
+                </DropdownMenuItem>
+              ))}
               {isAuthenticated ? (
                 <>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link to="/account">
-                      <UserIcon />
+                    <Link to="/account" className="flex items-center gap-2">
+                      <UserIcon className="size-4" />
                       Perfil
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/orders">
-                      <PackageSearch />
-                      Mis pedidos
-                    </Link>
-                  </DropdownMenuItem>
-                  {isAdmin ? (
-                    <DropdownMenuItem asChild>
-                      <Link to="/admin">
-                        <LayoutDashboard />
-                        Administración
-                      </Link>
-                    </DropdownMenuItem>
-                  ) : null}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     variant="destructive"
                     onClick={() => logout.mutate()}
                     disabled={logout.isPending}
                   >
-                    <LogOut />
+                    <LogOut className="size-4" />
                     Cerrar sesión
                   </DropdownMenuItem>
                 </>
               ) : (
                 <>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link to="/login">Iniciar sesión</Link>
+                    <Link to="/login" className="flex items-center gap-2">
+                      <UserIcon className="size-4" />
+                      Iniciar sesión
+                    </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link to="/register">Registrarse</Link>
+                    <Link to="/register" className="flex items-center gap-2">
+                      <UserIcon className="size-4" />
+                      Registrarse
+                    </Link>
                   </DropdownMenuItem>
                 </>
               )}
