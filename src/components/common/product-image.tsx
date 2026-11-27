@@ -9,6 +9,23 @@ interface ProductImageProps {
   ratio?: 'square' | 'portrait'
 }
 
+/**
+ * URLs de demostración reservadas (RFC 2606): el backend siembra algunos
+ * productos con `ejemplo.com` / `example.com`. No apuntan a ninguna imagen
+ * real, así que se tratan como ausencia de foto y se evita la petición 404.
+ */
+const PLACEHOLDER_HOSTS = ['ejemplo.com', 'example.com']
+
+const isUsableImageUrl = (src: string | null | undefined): src is string => {
+  if (!src) return false
+  try {
+    const host = new URL(src).hostname.toLowerCase()
+    return !PLACEHOLDER_HOSTS.includes(host)
+  } catch {
+    return false
+  }
+}
+
 /** Imagen de producto con placeholder accesible si falta la URL o falla la carga. */
 export const ProductImage = ({
   src,
@@ -17,7 +34,8 @@ export const ProductImage = ({
   ratio = 'square',
 }: ProductImageProps) => {
   const [failed, setFailed] = useState(false)
-  const showFallback = !src || failed
+  const usableSrc = isUsableImageUrl(src) ? src : null
+  const showFallback = !usableSrc || failed
 
   return (
     <div
@@ -34,7 +52,7 @@ export const ProductImage = ({
         </div>
       ) : (
         <img
-          src={src}
+          src={usableSrc ?? undefined}
           alt={alt}
           loading="lazy"
           onError={() => setFailed(true)}
