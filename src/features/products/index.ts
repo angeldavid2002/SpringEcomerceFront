@@ -3,10 +3,18 @@ export {
   useProduct,
   useCreateProduct,
   useUpdateProduct,
+  useCreateProductWithImage,
+  useUpdateProductWithImage,
+  useRemoveProductImage,
   useDeactivateProduct,
   useDeleteProduct,
 } from './hooks/use-products'
+export { useSaveProduct } from './hooks/use-save-product'
 export { productsApi, productQueryKeys } from './api/products-api'
+export type {
+  ProductImageBody,
+  ProductImageUpdateBody,
+} from './api/products-api'
 export type {
   Product,
   ProductCreate,

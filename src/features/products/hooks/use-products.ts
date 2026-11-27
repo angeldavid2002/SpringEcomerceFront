@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { productQueryKeys, productsApi } from '../api/products-api'
 import type { Product, ProductCreate, ProductFilters, ProductUpdate } from '../types'
+import type { ProductImageBody, ProductImageUpdateBody } from '../api/products-api'
 
 /** Prioriza search > categoría > listado base (el backend no combina filtros). */
 const useProductList = (filters: ProductFilters) =>
@@ -21,8 +22,9 @@ const useProductList = (filters: ProductFilters) =>
         minRating: filters.minRating ?? undefined,
       })
     },
-    placeholderData: keepPreviousData,
+    // Las URLs de imagen van firmadas con caducidad: evitar servir datos muy viejos.
     staleTime: 1000 * 60,
+    placeholderData: keepPreviousData,
   })
 
 export const useProducts = useProductList
@@ -32,7 +34,7 @@ export const useProduct = (id: number) =>
     queryKey: productQueryKeys.detail(id),
     queryFn: () => productsApi.byId(id),
     enabled: Number.isFinite(id) && id > 0,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 60,
   })
 
 export const useInvalidateProducts = () => {
@@ -53,6 +55,31 @@ export const useUpdateProduct = () => {
   return useMutation({
     mutationFn: ({ id, body }: { id: number; body: ProductUpdate }) =>
       productsApi.update(id, body),
+    onSuccess: invalidate,
+  })
+}
+
+export const useCreateProductWithImage = () => {
+  const invalidate = useInvalidateProducts()
+  return useMutation({
+    mutationFn: (body: ProductImageBody) => productsApi.createWithImage(body),
+    onSuccess: invalidate,
+  })
+}
+
+export const useUpdateProductWithImage = () => {
+  const invalidate = useInvalidateProducts()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: ProductImageUpdateBody }) =>
+      productsApi.updateWithImage(id, body),
+    onSuccess: invalidate,
+  })
+}
+
+export const useRemoveProductImage = () => {
+  const invalidate = useInvalidateProducts()
+  return useMutation({
+    mutationFn: (id: number) => productsApi.removeImage(id),
     onSuccess: invalidate,
   })
 }
