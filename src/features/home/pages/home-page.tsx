@@ -1,11 +1,11 @@
+import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Sparkles } from 'lucide-react'
 import { Container } from '@/components/common/container'
-import { Button } from '@/components/ui/button'
+import { TrustStrip } from '@/components/common/trust-strip'
 import { ProductGrid } from '@/features/products/components/product-grid'
 import { useProducts } from '@/features/products/hooks/use-products'
 import { useCategories } from '@/features/categories'
-import { APP_NAME } from '@/lib/brand'
+import { HomeHero } from '../components/home-hero'
 
 const FEATURED = {
   search: '',
@@ -17,62 +17,55 @@ const FEATURED = {
   limit: 8,
 }
 
+/**
+ * Fondo cálido por categoría derivado del token ámbar del sistema de diseño:
+ * misma familia de color, distinta intensidad según la posición.
+ */
+const tileBackground = (index: number) => ({
+  backgroundColor: `color-mix(in oklab, var(--accent) ${7 + index * 7}%, transparent)`,
+})
+
 export const HomePage = () => {
   const { data: products } = useProducts(FEATURED)
   const { data: categories = [] } = useCategories()
 
+  // El hero usa una foto real del catálogo (URL firmada del bucket); si ninguna
+  // está disponible todavía, el propio hero cae al degradado cálido.
+  const heroImage = products?.content.find((product) => product.imageUrl)?.imageUrl ?? null
+
   return (
     <div className="space-y-16 pb-8">
-      {/* Hero editorial */}
-      <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-accent/10 via-background to-background">
-        <Container className="relative py-20 text-center lg:py-28">
-          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">
-            <Sparkles className="size-3.5 text-accent" />
-            Bienvenido a {APP_NAME}
-          </span>
-          <h1 className="mx-auto mt-6 max-w-3xl font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-            Piezas que{' '}
-            <span className="relative inline-block">
-              <span className="relative z-10 text-accent-foreground">destacan</span>
-              <span className="absolute inset-x-0 bottom-1 z-0 h-3 rounded-sm bg-accent/60" aria-hidden />
-            </span>{' '}
-            por su calidad.
-          </h1>
-          <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Explora el catálogo, añade tus favoritos al carrito y completa tu compra
-            en pocos pasos. Una experiencia simple, rápida y elegante.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild size="lg">
-              <Link to="/products">
-                Explorar catálogo
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link to="/orders">Mis pedidos</Link>
-            </Button>
-          </div>
-        </Container>
-      </section>
+      <HomeHero imageUrl={heroImage} />
+
+      <TrustStrip />
 
       {/* Categorías */}
       {categories.length > 0 ? (
         <Container className="space-y-4">
           <div className="flex items-baseline justify-between">
             <h2 className="text-2xl font-semibold tracking-tight">Categorías</h2>
-            <Link to="/products" className="text-sm text-muted-foreground hover:text-foreground">
+            <Link
+              to="/products"
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
               Ver todo
             </Link>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.map((category) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {categories.map((category, index) => (
               <Link
                 key={category.id}
                 to={`/products?category=${category.id}`}
-                className="rounded-full border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:border-accent hover:bg-accent/10"
+                style={tileBackground(index)}
+                className="group flex aspect-[4/3] flex-col justify-between rounded-lg border border-border p-4 transition-colors hover:border-accent"
               >
-                {category.name}
+                <ArrowUpRight
+                  className="size-5 self-end text-accent-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                  aria-hidden
+                />
+                <span className="font-display text-lg font-semibold tracking-tight">
+                  {category.name}
+                </span>
               </Link>
             ))}
           </div>
@@ -83,7 +76,10 @@ export const HomePage = () => {
       <Container className="space-y-6">
         <div className="flex items-baseline justify-between">
           <h2 className="text-2xl font-semibold tracking-tight">Destacados</h2>
-          <Link to="/products" className="text-sm text-muted-foreground hover:text-foreground">
+          <Link
+            to="/products"
+            className="text-sm text-muted-foreground hover:text-foreground"
+          >
             Ver catálogo
           </Link>
         </div>
