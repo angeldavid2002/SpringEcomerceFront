@@ -38,3 +38,6 @@ coverage
 /DESIGN.md
 # Imagenes de prueba locales (no versionar)
 /test-images/
+
+# Herramientas y skills de OpenCode (locales al proyecto, no versionar)
+/.opencode/
