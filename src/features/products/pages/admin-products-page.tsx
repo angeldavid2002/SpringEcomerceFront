@@ -20,7 +20,7 @@ import {
 } from '../hooks/use-products'
 import type { Product, ProductFilters } from '../types'
 import { formatMoney } from '@/lib/format'
-import { ApiError } from '@/types'
+import { errorMessage } from '@/lib/error-message'
 
 const initialFilters: ProductFilters = {
   search: '',
@@ -35,16 +35,19 @@ const initialFilters: ProductFilters = {
 export const AdminProductsPage = () => {
   const [filters, setFilters] = useState<ProductFilters>(initialFilters)
   const [searchInput, setSearchInput] = useState('')
-  const [dialog, setDialog] = useState<{ open: boolean; product: Product | null }>({
-    open: false,
-    product: null,
-  })
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null)
 
   const { data, isLoading, isError, error, refetch, isFetching } = useProducts(filters)
   const deactivate = useDeactivateProduct()
   const remove = useDeleteProduct()
   const { error: toastError } = useToast()
+
+  const openNewProduct = () => {
+    setEditingProduct(null)
+    setDialogOpen(true)
+  }
 
   const applySearch = (event: FormEvent) => {
     event.preventDefault()
@@ -62,7 +65,7 @@ export const AdminProductsPage = () => {
             {data ? `${data.totalElements} producto(s) en total` : 'Cargando…'}
           </p>
         </div>
-        <Button onClick={() => setDialog({ open: true, product: null })}>
+        <Button onClick={openNewProduct}>
           <Plus className="size-4" />
           Nuevo producto
         </Button>
@@ -97,7 +100,7 @@ export const AdminProductsPage = () => {
           title="Sin productos"
           description="Crea el primer producto del catálogo."
           action={
-            <Button className="mt-2" onClick={() => setDialog({ open: true, product: null })}>
+            <Button className="mt-2" onClick={openNewProduct}>
               <Plus className="size-4" />
               Nuevo producto
             </Button>
@@ -146,7 +149,10 @@ export const AdminProductsPage = () => {
                         size="icon"
                         className="size-8"
                         aria-label="Editar producto"
-                        onClick={() => setDialog({ open: true, product })}
+                        onClick={() => {
+                          setEditingProduct(product)
+                          setDialogOpen(true)
+                        }}
                       >
                         <Pencil className="size-4" />
                       </Button>
@@ -187,9 +193,12 @@ export const AdminProductsPage = () => {
       ) : null}
 
       <ProductDialog
-        open={dialog.open}
-        onOpenChange={(open) => setDialog({ open, product: null })}
-        product={dialog.product}
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open)
+          if (!open) setEditingProduct(null)
+        }}
+        product={editingProduct}
       />
 
       <ConfirmDialog
@@ -205,7 +214,7 @@ export const AdminProductsPage = () => {
           try {
             await remove.mutateAsync(deleteTarget.id)
           } catch (err) {
-            toastError('No se pudo eliminar', err instanceof ApiError ? err.message : undefined)
+            toastError('No se pudo eliminar', errorMessage(err, ''))
           } finally {
             setDeleteTarget(null)
           }

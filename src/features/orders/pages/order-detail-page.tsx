@@ -7,14 +7,6 @@ import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/common/status-badge'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { TBody, TD, TH, THead, TR, Table } from '@/components/ui/table'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/features/auth/hooks/use-auth'
@@ -25,8 +17,11 @@ import {
   usePayOrder,
   useUpdateOrderStatus,
 } from '../hooks/use-orders'
+import { OrderItemsTable } from '../components/order-items-table'
+import { OrderStatusSelect } from '../components/order-status-select'
 import { formatDateTime, formatMoney } from '@/lib/format'
-import { ORDER_STATUSES, type OrderStatus } from '@/types'
+import { errorMessage } from '@/lib/error-message'
+import type { OrderStatus } from '@/types'
 import { ApiError } from '@/types'
 
 export const OrderDetailPage = () => {
@@ -48,43 +43,41 @@ export const OrderDetailPage = () => {
 
   const notFound = error instanceof ApiError && error.status === 404
 
-  const handlePay = async () => {
+  /** Ejecuta una acción del pedido mostrando el error del backend si falla. */
+  const runAction = async (action: () => Promise<unknown>, failMessage: string) => {
     try {
+      await action()
+    } catch (err) {
+      toastError(failMessage, errorMessage(err, ''))
+    }
+  }
+
+  const handlePay = () =>
+    runAction(async () => {
       await pay.mutateAsync(orderId)
       success('Pedido pagado', `Pedido #${orderId}`)
-    } catch (err) {
-      toastError('No se pudo pagar', err instanceof ApiError ? err.message : undefined)
-    }
-  }
+    }, 'No se pudo pagar')
 
-  const handleCancel = async () => {
-    try {
+  const handleCancel = () =>
+    runAction(async () => {
       await cancel.mutateAsync(orderId)
       success('Pedido cancelado', `Pedido #${orderId}`)
-    } catch (err) {
-      toastError('No se pudo cancelar', err instanceof ApiError ? err.message : undefined)
-    }
-  }
+    }, 'No se pudo cancelar')
 
-  const handleStatus = async () => {
+  const handleStatus = () => {
     if (!nextStatus) return
-    try {
+    return runAction(async () => {
       await updateStatus.mutateAsync({ orderId, body: { status: nextStatus } })
       success('Estado actualizado')
-    } catch (err) {
-      toastError('Transición no permitida', err instanceof ApiError ? err.message : undefined)
-    }
+    }, 'Transición no permitida')
   }
 
-  const handleDelete = async () => {
-    try {
+  const handleDelete = () =>
+    runAction(async () => {
       await deleteOrder.mutateAsync(orderId)
       success('Pedido eliminado')
       window.history.back()
-    } catch (err) {
-      toastError('No se pudo eliminar', err instanceof ApiError ? err.message : undefined)
-    }
-  }
+    }, 'No se pudo eliminar')
 
   if (isLoading) {
     return (
@@ -139,40 +132,7 @@ export const OrderDetailPage = () => {
 
       <div className="grid gap-8 lg:grid-cols-[1fr_18rem]">
         <div className="space-y-6">
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Producto</TH>
-                  <TH className="text-right">Precio</TH>
-                  <TH className="text-center">Cant.</TH>
-                  <TH className="text-right">Subtotal</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {order!.items.length === 0 ? (
-                  <TR>
-                    <TD colSpan={4} className="py-8 text-center text-muted-foreground">
-                      Este pedido no tiene productos.
-                    </TD>
-                  </TR>
-                ) : (
-                  order!.items.map((item) => (
-                    <TR key={item.id}>
-                      <TD>
-                        <Link to={`/products/${item.productId}`} className="hover:underline">
-                          {item.productName}
-                        </Link>
-                      </TD>
-                      <TD className="text-right tabular-nums">{formatMoney(item.unitPrice)}</TD>
-                      <TD className="text-center tabular-nums">{item.quantity}</TD>
-                      <TD className="text-right tabular-nums">{formatMoney(item.subtotal)}</TD>
-                    </TR>
-                  ))
-                )}
-              </TBody>
-            </Table>
-          </div>
+          <OrderItemsTable items={order!.items} />
         </div>
 
         <aside className="h-fit space-y-4 rounded-lg border border-border bg-card p-6 lg:sticky lg:top-24">
@@ -188,19 +148,12 @@ export const OrderDetailPage = () => {
               <label className="text-sm font-medium" htmlFor="order-status">
                 Cambiar estado
               </label>
-              <Select value={String(nextStatus)} onValueChange={(v) => setNextStatus(v as OrderStatus)}>
-                <SelectTrigger id="order-status">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ORDER_STATUSES.map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {status}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button className="w-full" onClick={handleStatus} loading={updateStatus.isPending} disabled={busy || nextStatus === order!.status}>
+              <OrderStatusSelect
+                id="order-status"
+                value={nextStatus}
+                onChange={setNextStatus}
+              />
+              <Button className="w-full" onClick={() => void handleStatus()} loading={updateStatus.isPending} disabled={busy || nextStatus === order!.status}>
                 Actualizar estado
               </Button>
               {order!.status === 'PENDING' ? (
