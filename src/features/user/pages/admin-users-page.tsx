@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/features/auth/hooks/use-auth'
 import { useDeactivateUser, useDeleteUser, useUsers } from '../hooks/use-user'
 import { ROLE_LABEL } from '@/types'
-import { ApiError } from '@/types'
+import { errorMessage } from '@/lib/error-message'
 
 export const AdminUsersPage = () => {
   const { data: users, isLoading, isError, error, refetch } = useUsers()
@@ -106,7 +106,7 @@ export const AdminUsersPage = () => {
             await remove.mutateAsync(deleteTarget.id)
             success('Usuario eliminado')
           } catch (err) {
-            toastError('No se pudo eliminar', err instanceof ApiError ? err.message : undefined)
+            toastError('No se pudo eliminar', errorMessage(err, ''))
           } finally {
             setDeleteTarget(null)
           }

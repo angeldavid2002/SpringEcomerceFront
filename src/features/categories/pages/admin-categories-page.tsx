@@ -24,8 +24,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useAllCategories, useCreateCategory, useUpdateCategory, useDeleteCategory } from '../hooks/use-categories'
+import { errorMessage } from '@/lib/error-message'
 import type { Category } from '../types'
-import { ApiError } from '@/types'
 
 const categorySchema = z.object({
   name: z.string().min(1, 'El nombre es obligatorio').max(255),
@@ -134,7 +134,7 @@ export const AdminCategoriesPage = () => {
             }
             setDialog({ open: false, category: null })
           } catch (err) {
-            toastError('No se pudo guardar', err instanceof ApiError ? err.message : undefined)
+            toastError('No se pudo guardar', errorMessage(err, ''))
           }
         }}
         loading={create.isPending || update.isPending}
@@ -154,7 +154,7 @@ export const AdminCategoriesPage = () => {
             await remove.mutateAsync(deleteTarget.id)
             success('Categoría eliminada')
           } catch (err) {
-            toastError('No se pudo eliminar', err instanceof ApiError ? err.message : undefined)
+            toastError('No se pudo eliminar', errorMessage(err, ''))
           } finally {
             setDeleteTarget(null)
           }

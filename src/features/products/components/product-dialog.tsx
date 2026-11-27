@@ -25,8 +25,8 @@ import { useToast } from '@/components/ui/toast'
 import { useCategories } from '@/features/categories'
 import { useCreateProduct, useUpdateProduct } from '../hooks/use-products'
 import { productSchema, type ProductFormValues } from '../schemas/product'
+import { errorMessage } from '@/lib/error-message'
 import type { Product } from '../types'
-import { ApiError } from '@/types'
 
 interface ProductDialogProps {
   open: boolean
@@ -96,7 +96,7 @@ export const ProductDialog = ({ open, onOpenChange, product }: ProductDialogProp
       }
       onOpenChange(false)
     } catch (err) {
-      toastError('No se pudo guardar', err instanceof ApiError ? err.message : undefined)
+      toastError('No se pudo guardar', errorMessage(err, ''))
     }
   })
 
