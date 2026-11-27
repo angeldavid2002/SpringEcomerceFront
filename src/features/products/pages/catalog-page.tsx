@@ -5,6 +5,7 @@ import { Pagination } from '@/components/common/pagination'
 import { ErrorBox } from '@/components/common/error-box'
 import { Breadcrumbs } from '@/components/common/breadcrumbs'
 import { ProductFilters } from '../components/product-filters'
+import { CatalogQuickFilters } from '../components/catalog-quick-filters'
 import { ProductGrid } from '../components/product-grid'
 import { useProducts } from '../hooks/use-products'
 import { useCategories } from '@/features/categories'
@@ -46,6 +47,8 @@ export const CatalogPage = () => {
       </header>
 
       <ProductFilters filters={filters} categories={categories} onChange={apply} onReset={reset} />
+
+      <CatalogQuickFilters filters={filters} onChange={apply} onReset={reset} />
 
       {contextualFilterActive ? (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
