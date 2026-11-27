@@ -115,8 +115,12 @@ export async function api<TResponse, TBody = unknown>(
 ): Promise<TResponse> {
   const { method = 'GET', body, params, secure = true, signal } = options
 
+  // FormData (subida de imágenes): el navegador fija solo el Content-Type con
+  // el boundary; si lo forzáramos a JSON el backend no podría leer las partes.
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json'
 
   if (secure && auth) {
     const token = auth.getAccessToken()
@@ -126,7 +130,12 @@ export async function api<TResponse, TBody = unknown>(
   const res = await fetch(buildUrl(path, params), {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body:
+      body === undefined
+        ? undefined
+        : isFormData
+          ? body
+          : JSON.stringify(body),
     signal,
   })
 
