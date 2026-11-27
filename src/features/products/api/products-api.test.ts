@@ -6,53 +6,54 @@ import { productsApi } from './products-api'
  * `POST /products` y `PUT /products/{id}` del backend (campos por
  * `@RequestParam` y archivo por `@RequestPart("image")`).
  */
-describe('productsApi · subida de imagen', () => {
-  const readForm = (init: RequestInit) => {
-    if (!(init.body instanceof FormData)) throw new Error('el cuerpo no es FormData')
-    return init.body
-  }
+const readHeaders = (init: RequestInit): Headers =>
+  new Headers(init.headers as HeadersInit)
 
-  const capture = async (path: string, method: string, body: unknown) => {
-    let captured: RequestInit | undefined
-    const original = globalThis.fetch
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+const capture = async (body: unknown) => {
+  let captured: RequestInit | undefined
+  const original = globalThis.fetch
+  // `vi.stubGlobal` tiparía mejor, pero devtools de Vite ya mockea `fetch`.
+  globalThis.fetch = Object.assign(
+    (_input: RequestInfo | URL, init?: RequestInit) => {
       captured = init
       return Promise.resolve(new Response('{}', { status: 200 }))
-    }) as typeof fetch
-    try {
-      await productsApi.createWithImage(body as never)
-    } finally {
-      globalThis.fetch = original
-    }
-    expect(captured?.method).toBe(method)
-    expect(String(captured?.headers?.['accept'] ?? 'application/json')).toContain(
-      'application/json',
-    )
-    // Sin Content-Type manual: el navegador añade el boundary automáticamente.
-    expect(captured?.headers?.['content-type']).toBeUndefined()
-    return readForm(captured as RequestInit)
+    },
+    { preconnect: () => {} },
+  ) as unknown as typeof globalThis.fetch
+  try {
+    await productsApi.createWithImage(body as never)
+  } finally {
+    globalThis.fetch = original
   }
 
+  if (!(captured?.body instanceof FormData)) {
+    throw new Error('el cuerpo de la petición no es FormData')
+  }
+
+  return { method: captured.method, headers: readHeaders(captured), body: captured.body }
+}
+
+describe('productsApi · subida de imagen', () => {
   it('envía los campos obligatorios como partes del formulario', async () => {
-    const form = await capture('/products', 'POST', {
+    const { body } = await capture({
       name: 'Producto con imagen',
       description: 'desc',
       price: 123.45,
       categoryId: 7,
     })
 
-    expect(form.get('name')).toBe('Producto con imagen')
-    expect(form.get('description')).toBe('desc')
-    expect(form.get('price')).toBe('123.45')
-    expect(form.get('categoryId')).toBe('7')
+    expect(body.get('name')).toBe('Producto con imagen')
+    expect(body.get('description')).toBe('desc')
+    expect(body.get('price')).toBe('123.45')
+    expect(body.get('categoryId')).toBe('7')
     // Sin archivo ni URL: no se añaden esas partes.
-    expect(form.has('image')).toBe(false)
-    expect(form.has('imageUrl')).toBe(false)
+    expect(body.has('image')).toBe(false)
+    expect(body.has('imageUrl')).toBe(false)
   })
 
   it('incluye el archivo y la URL solo cuando vienen', async () => {
     const file = new File(['x'], 'foto.png', { type: 'image/png' })
-    const form = await capture('/products', 'POST', {
+    const { body } = await capture({
       name: 'P',
       price: 1,
       categoryId: 7,
@@ -60,17 +61,29 @@ describe('productsApi · subida de imagen', () => {
       image: file,
     })
 
-    expect(form.get('image')).toBe(file)
-    expect(form.get('imageUrl')).toBe('https://ejemplo.com/foto.png')
+    expect(body.get('image')).toBe(file)
+    expect(body.get('imageUrl')).toBe('https://ejemplo.com/foto.png')
   })
 
   it('omite la descripción vacía', async () => {
-    const form = await capture('/products', 'POST', {
+    const { body } = await capture({
       name: 'P',
       description: '',
       price: 1,
       categoryId: 7,
     })
-    expect(form.has('description')).toBe(false)
+    expect(body.has('description')).toBe(false)
+  })
+
+  it('no fija Content-Type manual (el navegador añade el boundary)', async () => {
+    const { method, headers } = await capture({
+      name: 'P',
+      price: 1,
+      categoryId: 7,
+    })
+
+    expect(method).toBe('POST')
+    expect(headers.get('accept')).toContain('application/json')
+    expect(headers.get('content-type')).toBeNull()
   })
 })
