@@ -11,6 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorBox } from '@/components/common/error-box'
 import { useToast } from '@/components/ui/toast'
 import { useCart } from '@/features/cart'
+import { ProductStickyCta } from '../components/product-sticky-cta'
+import { useElementVisible } from '../hooks/use-element-visible'
 import { useProduct } from '../hooks/use-products'
 import { formatMoney } from '@/lib/format'
 import { ApiError } from '@/types'
@@ -22,6 +24,7 @@ export const ProductDetailPage = () => {
   const { addProduct } = useCart()
   const { success } = useToast()
   const [quantity, setQuantity] = useState(1)
+  const [addButtonVisible, attachAddButton] = useElementVisible<HTMLSpanElement>()
 
   useEffect(() => setQuantity(1), [productId])
 
@@ -47,7 +50,8 @@ export const ProductDetailPage = () => {
   if (isLoading) {
     return (
       <Container className="py-8">
-        <div className="grid gap-8 md:grid-cols-2">
+        <div className="grid gap-8 md:grid-cols-2" role="status" aria-busy="true">
+          <span className="sr-only">Cargando producto…</span>
           <Skeleton className="aspect-square w-full rounded-lg" />
           <div className="space-y-4">
             <Skeleton className="h-4 w-24" />
@@ -150,13 +154,21 @@ export const ProductDetailPage = () => {
                 <Plus className="size-4" />
               </Button>
             </div>
-            <Button size="lg" onClick={handleAdd} disabled={outOfStock}>
-              <ShoppingCart className="size-4" />
-              {outOfStock ? 'Sin existencias' : 'Añadir al carrito'}
-            </Button>
+            <span ref={attachAddButton} className="inline-flex">
+              <Button size="lg" onClick={handleAdd} disabled={outOfStock}>
+                <ShoppingCart className="size-4" />
+                {outOfStock ? 'Sin existencias' : 'Añadir al carrito'}
+              </Button>
+            </span>
           </div>
         </div>
       </div>
+
+      <ProductStickyCta
+        product={product!}
+        ctaVisible={addButtonVisible}
+        onAdd={handleAdd}
+      />
     </Container>
   )
 }
