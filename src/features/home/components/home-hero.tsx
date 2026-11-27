@@ -1,24 +1,75 @@
-import { useState } from 'react'
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowRight, Pause, Play, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Container } from '@/components/common/container'
+import { cn } from '@/lib/cn'
+import { isUsableImageUrl } from '@/lib/product-image-url'
 import { APP_NAME } from '@/lib/brand'
 
 interface HomeHeroProps {
-  /** Foto de producto (URL firmada del bucket) para el hero a sangre. */
-  imageUrl?: string | null
+  /** Fotos reales del catálogo (URLs firmadas del bucket) para el carrusel. */
+  images: string[]
+}
+
+const SLIDE_MS = 6000
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+interface Slide {
+  src: string
+  /** Posición original en `images`, para marcarla como fallida sin pisar otras. */
+  origin: number
 }
 
 /**
- * Hero editorial a sangre: la foto de un producto real del catálogo sirve de
- * fondo con un velo cálido que garantiza el contrate del titular. Si aún no
- * hay imagen disponible (o caduca la URL firmada), cae al degradado cálido
- * del sistema de diseño.
+ * Hero editorial a sangre con carrusel de fondo: las fotos reales de productos
+ * del catálogo rotan con fundido cruzado sobre un velo cálido que garantiza el
+ * contraste del titular. Control de pausa y puntos para no atrapar a quien
+ * prefiera quieto; con `prefers-reduced-motion` arranca en pausa. Las fotos
+ * cuya URL falla (caducan a los 30 min) se descartan del carrusel; si no queda
+ * ninguna, el hero cae al degradado cálido.
  */
-export const HomeHero = ({ imageUrl }: HomeHeroProps) => {
-  const [imageFailed, setImageFailed] = useState(false)
-  const hasImage = Boolean(imageUrl) && !imageFailed
+export const HomeHero = ({ images }: HomeHeroProps) => {
+  const slides = useMemo<Slide[]>(
+    () =>
+      images
+        .filter(isUsableImageUrl)
+        .map((src, origin) => ({ src, origin })),
+    [images],
+  )
+  const [failedOrigins, setFailedOrigins] = useState<number[]>([])
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(prefersReducedMotion)
+
+  // Solo se muestran y cuentan las fotos que cargan: los puntos del control
+  // numeran esta lista, no la original, para no enseñar huecos.
+  const visibleSlides = useMemo(
+    () => slides.filter((slide) => !failedOrigins.includes(slide.origin)),
+    [slides, failedOrigins],
+  )
+
+  const activeIndex = Math.min(index, Math.max(visibleSlides.length - 1, 0))
+  const showControls = visibleSlides.length > 1
+
+  const advance = useCallback(() => {
+    setIndex((current) => (current + 1) % Math.max(visibleSlides.length, 1))
+  }, [visibleSlides.length])
+
+  useEffect(() => {
+    if (paused || !showControls) return
+    const timer = setInterval(advance, SLIDE_MS)
+    return () => clearInterval(timer)
+  }, [paused, showControls, advance])
+
+  const handleSlideError = (origin: number) =>
+    setFailedOrigins((current) =>
+      current.includes(origin) ? current : [...current, origin],
+    )
+
+  const hasImage = visibleSlides.length > 0
 
   return (
     <section
@@ -30,14 +81,20 @@ export const HomeHero = ({ imageUrl }: HomeHeroProps) => {
     >
       {hasImage ? (
         <>
-          <img
-            src={imageUrl ?? undefined}
-            alt=""
-            aria-hidden
-            fetchPriority="high"
-            onError={() => setImageFailed(true)}
-            className="absolute inset-0 -z-10 size-full object-cover"
-          />
+          {visibleSlides.map((slide, position) => (
+            <img
+              key={slide.src}
+              src={slide.src}
+              alt=""
+              aria-hidden
+              fetchPriority={position === 0 ? 'high' : 'low'}
+              onError={() => handleSlideError(slide.origin)}
+              className={cn(
+                'absolute inset-0 -z-10 size-full object-cover transition-opacity duration-1000',
+                position === activeIndex ? 'opacity-100' : 'opacity-0',
+              )}
+            />
+          ))}
           <div
             aria-hidden
             className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/85 to-background/40 lg:bg-gradient-to-r lg:from-background lg:via-background/80 lg:to-background/20"
@@ -47,9 +104,7 @@ export const HomeHero = ({ imageUrl }: HomeHeroProps) => {
 
       <Container
         className={
-          hasImage
-            ? 'relative py-16 lg:py-24'
-            : 'relative py-20 text-center lg:py-28'
+          hasImage ? 'relative py-16 lg:py-24' : 'relative py-20 text-center lg:py-28'
         }
       >
         <div className={hasImage ? 'max-w-2xl' : 'mx-auto max-w-3xl'}>
@@ -88,6 +143,39 @@ export const HomeHero = ({ imageUrl }: HomeHeroProps) => {
           </div>
         </div>
       </Container>
+
+      {hasImage && showControls ? (
+        <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPaused((p) => !p)}
+            aria-label={
+              paused ? 'Reanudar el carrusel de fondo' : 'Pausar el carrusel de fondo'
+            }
+            className="flex size-8 items-center justify-center rounded-full border border-border bg-card/80 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+          </button>
+          <div className="flex items-center gap-1.5">
+            {visibleSlides.map((slide, position) => (
+              <button
+                key={slide.src}
+                type="button"
+                onClick={() => {
+                  setIndex(position)
+                  setPaused(true)
+                }}
+                aria-label={`Ver imagen ${position + 1} de ${visibleSlides.length}`}
+                aria-current={position === activeIndex}
+                className={cn(
+                  'size-2 rounded-full border border-border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  position === activeIndex ? 'bg-accent' : 'bg-card/70 hover:bg-card',
+                )}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
     </section>
   )
 }

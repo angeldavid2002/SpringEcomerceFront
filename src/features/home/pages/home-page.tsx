@@ -29,13 +29,16 @@ export const HomePage = () => {
   const { data: products } = useProducts(FEATURED)
   const { data: categories = [] } = useCategories()
 
-  // El hero usa una foto real del catálogo (URL firmada del bucket); si ninguna
-  // está disponible todavía, el propio hero cae al degradado cálido.
-  const heroImage = products?.content.find((product) => product.imageUrl)?.imageUrl ?? null
+  // El hero rota con las fotos reales del catálogo (URLs firmadas del bucket);
+  // si ninguna está disponible todavía, el propio hero cae al degradado cálido.
+  const heroImages =
+    products?.content
+      .map((product) => product.imageUrl)
+      .filter((url): url is string => Boolean(url)) ?? []
 
   return (
     <div className="space-y-16 pb-8">
-      <HomeHero imageUrl={heroImage} />
+      <HomeHero images={heroImages} />
 
       <TrustStrip />
 
