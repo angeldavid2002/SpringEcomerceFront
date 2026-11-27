@@ -35,7 +35,7 @@ const initialFilters: ProductFilters = {
 export const AdminProductsPage = () => {
   const [filters, setFilters] = useState<ProductFilters>(initialFilters)
   const [searchInput, setSearchInput] = useState('')
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null)
 
@@ -45,7 +45,7 @@ export const AdminProductsPage = () => {
   const { error: toastError } = useToast()
 
   const openNewProduct = () => {
-    setEditingProduct(null)
+    setEditingId(null)
     setDialogOpen(true)
   }
 
@@ -55,6 +55,12 @@ export const AdminProductsPage = () => {
   }
 
   const products = data?.content ?? []
+
+  // El producto en edición se deriva de la lista: así el diálogo refleja los
+  // cambios que llegan del servidor (imagen subida o borrada) sin quedarse
+  // con una copia obsoleta.
+  const editingProduct =
+    editingId === null ? null : (products.find((p) => p.id === editingId) ?? null)
 
   return (
     <div className="space-y-6">
@@ -150,7 +156,8 @@ export const AdminProductsPage = () => {
                         className="size-8"
                         aria-label="Editar producto"
                         onClick={() => {
-                          setEditingProduct(product)
+                          setEditingId(product.id)
+                          setDialogOpen(true)
                           setDialogOpen(true)
                         }}
                       >
@@ -196,7 +203,7 @@ export const AdminProductsPage = () => {
         open={dialogOpen}
         onOpenChange={(open) => {
           setDialogOpen(open)
-          if (!open) setEditingProduct(null)
+          if (!open) setEditingId(null)
         }}
         product={editingProduct}
       />
