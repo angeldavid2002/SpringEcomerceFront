@@ -34,9 +34,12 @@ import { saveProductErrorMessage, useSaveProduct } from '../hooks/use-save-produ
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024
 export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'
 
+/** Valores de `imageUrl` que no se pueden usar como imagen real. */
+const isUsableImageUrl = (url: string) => /^https?:\/\//i.test(url)
+
 /** Detecta URLs firmadas (presigned) para no recargarlas en el formulario. */
 const isPresignedUrl = (url: string) =>
-  /[?&](X-Amz-|x-amz-|Authorization=)/i.test(url)
+  isUsableImageUrl(url) && /[?&](X-Amz-|x-amz-|Authorization=)/i.test(url)
 
 interface ProductDialogProps {
   open: boolean
@@ -82,7 +85,10 @@ export const ProductDialog = ({ open, onOpenChange, product }: ProductDialogProp
       description: product?.description ?? '',
       price: product?.price,
       // Una URL firmada caduca: no se rellena, se muestra como imagen actual.
-      imageUrl: product?.imageUrl && !isPresignedUrl(product.imageUrl) ? product.imageUrl : '',
+      imageUrl:
+        product?.imageUrl && isUsableImageUrl(product.imageUrl) && !isPresignedUrl(product.imageUrl)
+          ? product.imageUrl
+          : '',
       categoryId: product?.categoryId ?? undefined,
       rating: product?.rating ?? undefined,
       active: product?.active ?? true,
@@ -132,7 +138,8 @@ export const ProductDialog = ({ open, onOpenChange, product }: ProductDialogProp
   }
 
   const loading = saveProduct.isPending || removeImage.isPending
-  const currentImage = preview ?? product?.imageUrl ?? null
+  const currentImage =
+    preview ?? (product?.imageUrl && isUsableImageUrl(product.imageUrl) ? product.imageUrl : null)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
