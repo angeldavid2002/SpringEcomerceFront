@@ -36,3 +36,5 @@ coverage
 /projectContext/
 /AGENTS.md
 /DESIGN.md
+# Imagenes de prueba locales (no versionar)
+/test-images/
