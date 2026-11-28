@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { ImageOff, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -23,22 +22,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useAllCategories, useCreateCategory, useUpdateCategory, useDeleteCategory } from '../hooks/use-categories'
+import {
+  useAllCategories,
+  useRemoveCategoryImage,
+  useDeleteCategory,
+} from '../hooks/use-categories'
+import { useSaveCategory } from '../hooks/use-save-category'
+import { isUsableImageUrl } from '@/lib/product-image-url'
 import { errorMessage } from '@/lib/error-message'
+import { categorySchema, type CategoryFormValues } from '../schemas/category'
 import type { Category } from '../types'
 
-const categorySchema = z.object({
-  name: z.string().min(1, 'El nombre es obligatorio').max(255),
-  description: z.string().max(255).optional().or(z.literal('')),
-  active: z.boolean(),
-})
-
-type CategoryForm = z.infer<typeof categorySchema>
+/** Límites del backend (application.properties: app.storage.b2). */
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024
+const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'
 
 export const AdminCategoriesPage = () => {
   const { data: categories, isLoading, isError, error, refetch } = useAllCategories()
-  const create = useCreateCategory()
-  const update = useUpdateCategory()
+  const saveCategory = useSaveCategory()
+  const removeImage = useRemoveCategoryImage()
   const remove = useDeleteCategory()
   const { success, error: toastError } = useToast()
 
@@ -74,6 +76,7 @@ export const AdminCategoriesPage = () => {
           <Table>
             <THead>
               <TR>
+                <TH>Imagen</TH>
                 <TH>Nombre</TH>
                 <TH>Descripción</TH>
                 <TH>Estado</TH>
@@ -83,6 +86,22 @@ export const AdminCategoriesPage = () => {
             <TBody>
               {categories?.map((category) => (
                 <TR key={category.id}>
+                  <TD>
+                    <div className="size-10 overflow-hidden rounded-md border border-border bg-muted">
+                      {isUsableImageUrl(category.imageUrl) ? (
+                        <img
+                          src={category.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex size-full items-center justify-center text-muted-foreground">
+                          <ImageOff className="size-4" aria-hidden />
+                        </div>
+                      )}
+                    </div>
+                  </TD>
                   <TD className="font-medium">{category.name}</TD>
                   <TD className="text-muted-foreground">{category.description || '—'}</TD>
                   <TD>
@@ -120,24 +139,28 @@ export const AdminCategoriesPage = () => {
       <CategoryDialog
         state={dialog}
         onClose={() => setDialog({ open: false, category: null })}
-        onSubmit={async (values) => {
+        onSubmit={async (values, imageFile) => {
           try {
-            if (dialog.category) {
-              await update.mutateAsync({
-                id: dialog.category.id,
-                body: { name: values.name, description: values.description || '', active: values.active },
-              })
-              success('Categoría actualizada')
-            } else {
-              await create.mutateAsync({ name: values.name, description: values.description || '' })
-              success('Categoría creada')
-            }
+            await saveCategory.mutateAsync({
+              category: dialog.category,
+              values,
+              imageFile,
+            })
+            success(dialog.category ? 'Categoría actualizada' : 'Categoría creada', values.name)
             setDialog({ open: false, category: null })
           } catch (err) {
             toastError('No se pudo guardar', errorMessage(err, ''))
           }
         }}
-        loading={create.isPending || update.isPending}
+        onRemoveImage={async (id) => {
+          try {
+            await removeImage.mutateAsync(id)
+            success('Imagen eliminada')
+          } catch (err) {
+            toastError('No se pudo eliminar la imagen', errorMessage(err, ''))
+          }
+        }}
+        loading={saveCategory.isPending || removeImage.isPending}
       />
 
       <ConfirmDialog
@@ -167,17 +190,21 @@ export const AdminCategoriesPage = () => {
 interface CategoryDialogProps {
   state: { open: boolean; category: Category | null }
   onClose: () => void
-  onSubmit: (values: CategoryForm) => void
+  onSubmit: (values: CategoryFormValues, imageFile: File | null) => void | Promise<void>
+  onRemoveImage: (id: number) => void | Promise<void>
   loading: boolean
 }
 
-const CategoryDialog = ({ state, onClose, onSubmit, loading }: CategoryDialogProps) => {
-  const form = useForm<CategoryForm>({
+const CategoryDialog = ({ state, onClose, onSubmit, onRemoveImage, loading }: CategoryDialogProps) => {
+  const { error: toastError } = useToast()
+  const form = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
     defaultValues: { name: '', description: '', active: true },
   })
   const { category } = state
   const { register, handleSubmit, formState: { errors } } = form
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
 
   useEffect(() => {
     if (state.open) {
@@ -186,8 +213,33 @@ const CategoryDialog = ({ state, onClose, onSubmit, loading }: CategoryDialogPro
         description: category?.description ?? '',
         active: category?.active ?? true,
       })
+      setImageFile(null)
+      setPreview(null)
     }
   }, [state.open, category, form])
+
+  useEffect(() => {
+    if (!imageFile) return
+    const url = URL.createObjectURL(imageFile)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [imageFile])
+
+  const pickImage = (file: File | null) => {
+    if (!file) return
+    if (!IMAGE_ACCEPT.split(',').includes(file.type)) {
+      toastError('Formato no admitido', 'Usa JPEG, PNG, WEBP o GIF.')
+      return
+    }
+    if (file.size > IMAGE_MAX_BYTES) {
+      toastError('Imagen demasiado grande', 'El tamaño máximo es 5 MB.')
+      return
+    }
+    setImageFile(file)
+  }
+
+  // La URL firmada caduca: se muestra como imagen actual, nunca se reenvía.
+  const currentImage = preview ?? (isUsableImageUrl(category?.imageUrl) ? category.imageUrl : null)
 
   return (
     <Dialog open={state.open} onOpenChange={(open) => !open && onClose()}>
@@ -195,13 +247,64 @@ const CategoryDialog = ({ state, onClose, onSubmit, loading }: CategoryDialogPro
         <DialogHeader>
           <DialogTitle>{category ? 'Editar categoría' : 'Nueva categoría'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit((values) => onSubmit(values, imageFile))} className="space-y-4" noValidate>
           <FormField label="Nombre" htmlFor="c-name" error={errors.name?.message} required>
             <Input id="c-name" aria-invalid={Boolean(errors.name)} {...register('name')} />
           </FormField>
           <FormField label="Descripción" htmlFor="c-description" error={errors.description?.message}>
             <Textarea id="c-description" rows={3} {...register('description')} />
           </FormField>
+
+          {/* Imagen: se sube al bucket por multipart al guardar. */}
+          <div className="space-y-2 rounded-lg border border-border p-3">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="c-image-file">Imagen de la categoría</Label>
+              {category ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => void onRemoveImage(category.id)}
+                  disabled={loading}
+                >
+                  <Trash2 className="size-4" />
+                  Quitar imagen
+                </Button>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="size-16 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
+                {currentImage ? (
+                  <img src={currentImage} alt="" className="size-full object-cover" />
+                ) : (
+                  <div className="flex size-full items-center justify-center text-muted-foreground">
+                    <ImageOff className="size-5" aria-hidden />
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <Input
+                  id="c-image-file"
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  className="text-sm"
+                  onChange={(event) => pickImage(event.target.files?.[0] ?? null)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  JPEG, PNG, WEBP o GIF. Máximo 5 MB.
+                </p>
+              </div>
+            </div>
+            {imageFile ? (
+              <p className="flex items-center gap-1.5 text-xs text-accent-foreground">
+                <Upload className="size-3.5" />
+                {imageFile.name}
+              </p>
+            ) : null}
+          </div>
+
           {category ? (
             <div className="flex items-center justify-between rounded-lg border border-border p-3">
               <Label htmlFor="c-active">Categoría activa</Label>
