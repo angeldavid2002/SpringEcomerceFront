@@ -1,4 +1,3 @@
-import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Container } from '@/components/common/container'
 import { TrustStrip } from '@/components/common/trust-strip'
@@ -6,6 +5,7 @@ import { ProductGrid } from '@/features/products/components/product-grid'
 import { useProducts } from '@/features/products/hooks/use-products'
 import { useCategories } from '@/features/categories'
 import { HomeHero } from '../components/home-hero'
+import { CategoryTile } from '../components/category-tile'
 
 const FEATURED = {
   search: '',
@@ -16,14 +16,6 @@ const FEATURED = {
   page: 0,
   limit: 8,
 }
-
-/**
- * Fondo cálido por categoría derivado del token ámbar del sistema de diseño:
- * misma familia de color, distinta intensidad según la posición.
- */
-const tileBackground = (index: number) => ({
-  backgroundColor: `color-mix(in oklab, var(--accent) ${7 + index * 7}%, transparent)`,
-})
 
 export const HomePage = () => {
   const { data: products } = useProducts(FEATURED)
@@ -56,20 +48,7 @@ export const HomePage = () => {
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {categories.map((category, index) => (
-              <Link
-                key={category.id}
-                to={`/products?category=${category.id}`}
-                style={tileBackground(index)}
-                className="group flex aspect-[4/3] flex-col justify-between rounded-lg border border-border p-4 transition-colors hover:border-accent"
-              >
-                <ArrowUpRight
-                  className="size-5 self-end text-accent-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                  aria-hidden
-                />
-                <span className="font-display text-lg font-semibold tracking-tight">
-                  {category.name}
-                </span>
-              </Link>
+              <CategoryTile key={category.id} category={category} index={index} />
             ))}
           </div>
         </Container>
