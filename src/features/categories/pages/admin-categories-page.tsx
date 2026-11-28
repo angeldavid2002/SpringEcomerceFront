@@ -1,41 +1,23 @@
-import { useEffect, useState } from 'react'
-import { ImageOff, Pencil, Plus, Trash2, Upload } from 'lucide-react'
-import { useForm, Controller } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { ImageOff, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { Spinner } from '@/components/ui/spinner'
 import { ErrorBox } from '@/components/common/error-box'
 import { EmptyState } from '@/components/common/empty-state'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { ActiveBadge } from '@/components/common/status-badge'
 import { TBody, TD, TH, THead, TR, Table } from '@/components/ui/table'
-import { FormField } from '@/components/common/form-field'
 import { useToast } from '@/components/ui/toast'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   useAllCategories,
   useRemoveCategoryImage,
   useDeleteCategory,
 } from '../hooks/use-categories'
 import { useSaveCategory } from '../hooks/use-save-category'
+import { CategoryDialog } from '../components/category-dialog'
 import { isUsableImageUrl } from '@/lib/product-image-url'
 import { errorMessage } from '@/lib/error-message'
-import { categorySchema, type CategoryFormValues } from '../schemas/category'
 import type { Category } from '../types'
-
-/** Límites del backend (application.properties: app.storage.b2). */
-const IMAGE_MAX_BYTES = 5 * 1024 * 1024
-const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'
 
 export const AdminCategoriesPage = () => {
   const { data: categories, isLoading, isError, error, refetch } = useAllCategories()
@@ -184,149 +166,5 @@ export const AdminCategoriesPage = () => {
         }}
       />
     </div>
-  )
-}
-
-interface CategoryDialogProps {
-  state: { open: boolean; category: Category | null }
-  onClose: () => void
-  onSubmit: (values: CategoryFormValues, imageFile: File | null) => void | Promise<void>
-  onRemoveImage: (id: number) => void | Promise<void>
-  loading: boolean
-}
-
-const CategoryDialog = ({ state, onClose, onSubmit, onRemoveImage, loading }: CategoryDialogProps) => {
-  const { error: toastError } = useToast()
-  const form = useForm<CategoryFormValues>({
-    resolver: zodResolver(categorySchema),
-    defaultValues: { name: '', description: '', active: true },
-  })
-  const { category } = state
-  const { register, handleSubmit, formState: { errors } } = form
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (state.open) {
-      form.reset({
-        name: category?.name ?? '',
-        description: category?.description ?? '',
-        active: category?.active ?? true,
-      })
-      setImageFile(null)
-      setPreview(null)
-    }
-  }, [state.open, category, form])
-
-  useEffect(() => {
-    if (!imageFile) return
-    const url = URL.createObjectURL(imageFile)
-    setPreview(url)
-    return () => URL.revokeObjectURL(url)
-  }, [imageFile])
-
-  const pickImage = (file: File | null) => {
-    if (!file) return
-    if (!IMAGE_ACCEPT.split(',').includes(file.type)) {
-      toastError('Formato no admitido', 'Usa JPEG, PNG, WEBP o GIF.')
-      return
-    }
-    if (file.size > IMAGE_MAX_BYTES) {
-      toastError('Imagen demasiado grande', 'El tamaño máximo es 5 MB.')
-      return
-    }
-    setImageFile(file)
-  }
-
-  // La URL firmada caduca: se muestra como imagen actual, nunca se reenvía.
-  const currentImage = preview ?? (isUsableImageUrl(category?.imageUrl) ? category.imageUrl : null)
-
-  return (
-    <Dialog open={state.open} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{category ? 'Editar categoría' : 'Nueva categoría'}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit((values) => onSubmit(values, imageFile))} className="space-y-4" noValidate>
-          <FormField label="Nombre" htmlFor="c-name" error={errors.name?.message} required>
-            <Input id="c-name" aria-invalid={Boolean(errors.name)} {...register('name')} />
-          </FormField>
-          <FormField label="Descripción" htmlFor="c-description" error={errors.description?.message}>
-            <Textarea id="c-description" rows={3} {...register('description')} />
-          </FormField>
-
-          {/* Imagen: se sube al bucket por multipart al guardar. */}
-          <div className="space-y-2 rounded-lg border border-border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="c-image-file">Imagen de la categoría</Label>
-              {category ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => void onRemoveImage(category.id)}
-                  disabled={loading}
-                >
-                  <Trash2 className="size-4" />
-                  Quitar imagen
-                </Button>
-              ) : null}
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="size-16 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
-                {currentImage ? (
-                  <img src={currentImage} alt="" className="size-full object-cover" />
-                ) : (
-                  <div className="flex size-full items-center justify-center text-muted-foreground">
-                    <ImageOff className="size-5" aria-hidden />
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <Input
-                  id="c-image-file"
-                  type="file"
-                  accept={IMAGE_ACCEPT}
-                  className="text-sm"
-                  onChange={(event) => pickImage(event.target.files?.[0] ?? null)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  JPEG, PNG, WEBP o GIF. Máximo 5 MB.
-                </p>
-              </div>
-            </div>
-            {imageFile ? (
-              <p className="flex items-center gap-1.5 text-xs text-accent-foreground">
-                <Upload className="size-3.5" />
-                {imageFile.name}
-              </p>
-            ) : null}
-          </div>
-
-          {category ? (
-            <div className="flex items-center justify-between rounded-lg border border-border p-3">
-              <Label htmlFor="c-active">Categoría activa</Label>
-              <Controller
-                control={form.control}
-                name="active"
-                render={({ field }) => (
-                  <Switch id="c-active" checked={field.value} onCheckedChange={field.onChange} />
-                )}
-              />
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" loading={loading}>
-              {category ? 'Guardar' : 'Crear'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }
