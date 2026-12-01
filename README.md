@@ -1,28 +1,28 @@
 # E-Commerce Frontend
 
-Frontend de e-commerce (portafolio) construido con **React 19 + Vite + TypeScript**,
-consumiendo una API REST en **Spring Boot**.
+Storefront and admin frontend (portfolio project) built with **React 19 + Vite +
+TypeScript**, consuming a **Spring Boot** REST API.
 
 ## Stack
 
-- **React 19** + **Vite** + **TypeScript** (modo estricto)
-- **React Router v7** (enrutamiento basado en componentes)
-- **Tailwind CSS v4** (configuración por CSS, tokens en `src/index.css`)
-- **shadcn/ui** + **Radix UI** (componentes accesibles)
-- **TanStack Query v5** (caché y peticiones)
-- **Zustand** (estado global: auth + carrito, con persistencia)
-- **React Hook Form + Zod** (formularios y validación)
-- **Lucide React** (iconografía)
+- **React 19** + **Vite** + **TypeScript** (strict mode)
+- **React Router v7** (component-based routing)
+- **Tailwind CSS v4** (CSS-based config, tokens in `src/index.css`)
+- **shadcn/ui** + **Radix UI** (accessible components)
+- **TanStack Query v5** (caching and requests)
+- **Zustand** (global state: auth + cart, with persistence)
+- **React Hook Form + Zod** (forms and validation)
+- **Lucide React** (icons)
 - **Vitest + Testing Library + jsdom** (tests)
 - **ESLint** (flat config) + **Prettier** + **Husky** + **lint-staged**
 
-## Requisitos
+## Requirements
 
-- Node 20+ (recomendado 24)
+- Node 20+ (24 recommended)
 - pnpm 10+
-- API Spring Boot corriendo (por defecto en `http://localhost:8080`)
+- Spring Boot API running (defaults to `http://localhost:8080`)
 
-## Puesta en marcha
+## Getting started
 
 ```bash
 pnpm install
@@ -30,84 +30,86 @@ cp .env.example .env.local   # PowerShell: Copy-Item .env.example .env.local
 pnpm dev
 ```
 
-Variables de entorno (`.env.local`):
+Environment variables (`.env.local`):
 
 ```env
-VITE_API_URL=http://localhost:8080
+VITE_API_URL=
 VITE_APP_NAME=Tienda
-# VITE_CURRENCY=MXN   # moneda para formatear precios (opcional)
+# VITE_CURRENCY=MXN   # currency used to format prices (optional)
 ```
 
-> **CORS:** el backend debe permitir el origen del dev server de Vite
-> (por defecto `http://localhost:5173`). Configúralo en el backend con
-> `APP_CORS_ALLOWED_ORIGINS=http://localhost:5173`.
+> **Note:** leave `VITE_API_URL` empty in development so the Vite proxy
+> (`vite.config.ts`) forwards API routes to the backend at `http://localhost:8080`
+> (root path, no context-path), which also avoids CORS issues. In production, set
+> the absolute backend URL. If you don't use the proxy, the backend must allow the
+> Vite origin (`http://localhost:5173`) via `APP_CORS_ALLOWED_ORIGINS`.
 
 ## Scripts
 
 ```bash
-pnpm dev          # servidor de desarrollo
-pnpm build        # tsc -b && vite build
-pnpm preview      # previsualizar el build
-pnpm lint         # ESLint
-pnpm lint:fix     # ESLint con auto-fix
-pnpm format       # Prettier
-pnpm test         # Vitest (watch)
-pnpm test:run     # Vitest (CI)
+pnpm dev           # dev server
+pnpm build         # tsc -b && vite build
+pnpm preview       # preview the production build
+pnpm lint          # ESLint
+pnpm lint:fix      # ESLint with auto-fix
+pnpm format        # Prettier (write)
+pnpm format:check  # Prettier (check)
+pnpm test          # Vitest (watch)
+pnpm test:run      # Vitest (CI)
+pnpm test:ui       # Vitest UI
 ```
 
-## Arquitectura
+## Architecture
 
-Basada en features (`src/features/*`), con alias `@/*` → `src/*`:
+Feature-based (`src/features/*`), with the `@/*` → `src/*` alias:
 
 ```
 src/
-├── app/            # Providers, router, guards, tema, scroll
+├── app/            # Providers, router, guards, theme, scroll restoration
 ├── components/
-│   ├── ui/         # Componentes base (shadcn/ui style)
-│   └── common/     # Layouts y estados comunes (header, admin, QueryBoundary…)
+│   ├── ui/         # Base components (shadcn/ui style)
+│   └── common/     # Shared layouts, states and fields (header, admin, QueryBoundary…)
 ├── features/       # auth, home, products, categories, cart, checkout,
 │                   # orders, user, inventory, admin, common
 │   └── <feature>/
-│       ├── api/        # Llamadas API + query keys
-│       ├── schemas/    # Esquemas Zod (validación + tipos)
+│       ├── api/        # API calls + query keys
+│       ├── schemas/    # Zod schemas (validation + types)
 │       ├── hooks/      # Custom hooks (React Query)
-│       ├── store/      # Zustand (auth, guest cart)
-│       ├── components/ # Componentes del feature
-│       ├── pages/      # Páginas/rutas
-│       └── index.ts    # Barrel público
-├── lib/            # Cliente HTTP (fetch + refresh JWT), queryClient, format
-├── store/          # (estado global si se requiere fuera de features)
-├── types/          # Tipos compartidos verificables contra el backend
-└── utils/          # Utilidades puras
+│       ├── components/ # Feature components
+│       ├── pages/      # Pages/routes
+│       └── index.ts    # Public barrel
+├── lib/            # HTTP client (fetch + JWT refresh), queryClient, format
+├── types/          # Shared types
+└── test/           # Vitest setup
 ```
 
-### Cliente HTTP (`src/lib/api/http.ts`)
+### HTTP client (`src/lib/api/http.ts`)
 
-- Base URL desde `VITE_API_URL` (raíz, sin `context-path`).
-- Inyecta `Authorization: Bearer <token>` y refresca el token en 401 (single-flight).
-- Parsea errores `ProblemDetail` (RFC 7807): `detail` + `errors {campo: mensaje}`.
+- Base URL from `VITE_API_URL` (root, no context-path).
+- Injects `Authorization: Bearer <token>` and refreshes it on 401 (single-flight).
+- Parses `ProblemDetail` (RFC 7807) errors: `detail` + `errors {field: message}`.
 
-### Autenticación
+### Authentication
 
-JWT Bearer (`token` + `refreshToken` + `expiresIn`). Los tokens se persisten en
-`localStorage` (Zustand). Carrito: invitado persistido en local; al iniciar sesión
-se vuelca en el carrito del servidor.
+JWT Bearer (`token` + `refreshToken` + `expiresIn`), persisted in `localStorage`
+(Zustand). Guest cart is persisted locally and merged into the server cart on
+login.
 
-### Sincronización con el backend
+### Backend sync
 
-El front se sincroniza contra los endpoints en
+The frontend mirrors the endpoints under
 `…/ecomerce/src/main/java/com/angel/ecomerce/controller`:
 
-- `Auth` (`/auth`): login, register, logout, refresh, verify-email, forgot/reset.
-- `Products` (`/products`): catálogo, detalle, búsqueda, por categoría, CRUD (admin).
-- `Categories` (`/categories`): listado, CRUD (admin).
+- `Auth` (`/auth`): login, register, logout, refresh, verify-email, forgot/reset password.
+- `Products` (`/products`): catalog, detail, search, by category, CRUD (admin) with image upload to the bucket.
+- `Categories` (`/categories`): listing, CRUD (admin) with image upload to the bucket.
 - `Inventory` (`/inventories`): stock (admin).
-- `Cart` (`/cart`): carrito por usuario.
-- `Orders` (`/orders`): pedidos propios y administración.
-- `Addresses` (`/addresses`): direcciones.
-- `Users` (`/users`): perfil (me) y usuarios (admin).
+- `Cart` (`/cart`): per-user cart.
+- `Orders` (`/orders`): own orders and admin management.
+- `Addresses` (`/addresses`): addresses.
+- `Users` (`/users`): profile (me) and users (admin).
 
-## Accesibilidad
+## Accessibility
 
-Componentes Radix como base, foco visible (anillo ámbar), `aria-*` en acciones y
-respeto por `prefers-reduced-motion`. Ver `DESIGN.md`.
+Radix components as the base, visible focus (amber ring), `aria-*` on actions and
+`prefers-reduced-motion` support. See `DESIGN.md`.
